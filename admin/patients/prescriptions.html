@@ -1,0 +1,487 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#1A3C6E">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="AMH Hospital">
+  <link rel="manifest" href="../../manifest.json">
+  <link rel="apple-touch-icon" href="../../assets/images/logo.png">
+  <title>Prescriptions — AMH Admin</title>
+  <link rel="icon" type="image/x-icon" href="../../assets/images/favicon.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../assets/css/main.css">
+  <link rel="stylesheet" href="../../assets/css/components.css">
+  <link rel="stylesheet" href="../../assets/css/print.css">
+</head>
+<body>
+
+<nav class="navbar no-print" role="navigation" aria-label="Admin navigation">
+  <a href="../dashboard.html" class="navbar__brand">
+    <img src="../../assets/images/logo.png" class="navbar__logo" alt="AMH" style="width:36px;height:36px;object-fit:contain;" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+    <div class="navbar__logo" aria-hidden="true" style="display:none;width:36px;height:36px;align-items:center;justify-content:center;font-size:20px;">🏥</div>
+    <div class="navbar__brand-text">
+      <span class="navbar__brand-name">AMH Admin</span>
+      <span class="navbar__brand-sub">Prescriptions</span>
+    </div>
+  </a>
+  <nav class="navbar__nav">
+    <a href="../dashboard.html" class="navbar__link">🏠 Dashboard</a>
+    <a href="../patients/verify.html" class="navbar__link" data-roles="super_admin opd_admin clinic_admin">🔍 Verify Patient</a>
+    <a href="../patients/prescriptions.html" class="navbar__link navbar__link--active" aria-current="page">💊 Prescriptions</a>
+    <a href="../pharmacy/dispense.html" class="navbar__link" data-roles="super_admin opd_admin clinic_admin pharmacy_admin">🧪 Pharmacy</a>
+  </nav>
+  <div class="navbar__actions">
+    <div class="navbar__user">
+      <div class="navbar__user-avatar" id="admin-nav-avatar">?</div>
+      <span class="navbar__user-name" id="admin-nav-name">Loading...</span>
+    </div>
+    <button class="navbar__logout" data-action="admin-logout" type="button">🚪 Logout</button>
+  </div>
+  <button class="navbar__menu-toggle" id="navbar-menu-toggle" aria-label="Open menu" type="button">
+    <span></span><span></span><span></span>
+  </button>
+</nav>
+
+<div class="navbar__mobile-nav no-print" id="navbar-mobile-nav">
+  <a href="../dashboard.html" class="navbar__link">🏠 Dashboard</a>
+  <a href="../patients/verify.html" class="navbar__link" data-roles="super_admin opd_admin clinic_admin">🔍 Verify Patient</a>
+  <a href="../patients/prescriptions.html" class="navbar__link navbar__link--active">💊 Prescriptions</a>
+  <a href="../pharmacy/dispense.html" class="navbar__link" data-roles="super_admin opd_admin clinic_admin pharmacy_admin">🧪 Pharmacy</a>
+  <button class="navbar__logout" data-action="admin-logout" style="margin-top:var(--space-4);width:100%;justify-content:center;" type="button">🚪 Logout</button>
+</div>
+
+<main class="page-main" style="max-width:960px;margin:var(--navbar-height) auto 0;">
+  <div class="page-header flex-between no-print" style="flex-wrap:wrap;gap:var(--space-4);">
+    <div>
+      <h1 class="page-header__title">💊 Prescriptions</h1>
+      <p class="page-header__subtitle" id="page-subtitle">All patient prescriptions</p>
+    </div>
+    <div style="display:flex;gap:var(--space-2);">
+      <button class="btn btn--ghost btn--sm" id="back-to-patient-btn" type="button" style="display:none;">← Back to Patient</button>
+      <button class="btn btn--ghost btn--sm" id="print-btn" type="button" onclick="window.print()">🖨 Print</button>
+    </div>
+  </div>
+
+  <!-- Filters (only shown when no patient filter) -->
+  <div id="filters-panel" class="no-print" style="display:flex;gap:var(--space-3);flex-wrap:wrap;margin-bottom:var(--space-4);">
+    <div style="display:flex;gap:var(--space-2);flex:1;min-width:220px;">
+      <input type="search" id="search-query" class="form-input" placeholder="🔍 Patient name, ID or diagnosis…" style="flex:1;" aria-label="Search prescriptions">
+      <button class="btn btn--ghost" id="qr-scan-btn" type="button" title="Scan patient QR code">📷 Scan</button>
+    </div>
+    <input type="date" id="date-from" class="form-input" style="width:160px;" aria-label="From date">
+    <input type="date" id="date-to" class="form-input" style="width:160px;" aria-label="To date">
+    <button class="btn btn--primary" id="search-btn" type="button">Search</button>
+  </div>
+
+  <!-- QR Scanner Panel (hidden by default) -->
+  <div id="qr-scanner-panel" class="no-print" style="display:none;margin-bottom:var(--space-5);">
+    <div class="card">
+      <div class="card__body" style="text-align:center;">
+        <p style="color:var(--color-text-secondary);margin-bottom:var(--space-3);">📷 Point camera at patient's QR code on their ID card</p>
+        <div id="qr-reader" style="max-width:380px;margin:0 auto;"></div>
+        <button class="btn btn--ghost btn--sm" id="qr-cancel-btn" style="margin-top:var(--space-3);" type="button">✕ Cancel Scan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Patient Header (shown when filtered by patient) -->
+  <div id="patient-header" class="card" style="display:none;margin-bottom:var(--space-5);">
+    <div class="card__body" style="display:flex;align-items:center;gap:var(--space-4);">
+      <div style="font-size:32px;">👤</div>
+      <div>
+        <div id="ph-name" style="font-size:var(--font-size-lg);font-weight:700;"></div>
+        <div id="ph-details" style="font-size:var(--font-size-sm);color:var(--color-text-secondary);"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading -->
+  <div id="loading" style="text-align:center;padding:var(--space-8);">
+    <div class="spinner"></div>
+  </div>
+
+  <!-- Empty State -->
+  <div id="empty-state" class="empty-state" style="display:none;">
+    <div class="empty-state__icon">💊</div>
+    <div class="empty-state__title">No Prescriptions Found</div>
+    <div class="empty-state__text">No prescriptions match your search criteria.</div>
+  </div>
+
+  <!-- Prescriptions List -->
+  <div id="rx-list" style="display:none;display:flex;flex-direction:column;gap:var(--space-4);"></div>
+</main>
+
+<!-- Add/Edit Prescription Modal -->
+<div class="modal-backdrop no-print" id="rx-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="rx-modal-title">
+  <div class="modal">
+    <div class="modal__header">
+      <div>
+        <div class="modal__title" id="rx-modal-title">Edit Prescription</div>
+        <div class="modal__subtitle" id="rx-modal-subtitle"></div>
+      </div>
+      <button class="modal__close" id="rx-modal-close" aria-label="Close" type="button">✕</button>
+    </div>
+    <div class="modal__body">
+      <input type="hidden" id="rx-edit-id">
+      <div class="form-group">
+        <label class="form-label form-label--required" for="rx-diagnosis">Diagnosis</label>
+        <input type="text" id="rx-diagnosis" class="form-input" maxlength="200" aria-required="true">
+      </div>
+      <div class="form-group">
+        <label class="form-label form-label--required" for="rx-medicines">Medicines</label>
+        <textarea id="rx-medicines" class="form-input" rows="5" maxlength="2000" aria-required="true"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rx-notes">Notes</label>
+        <textarea id="rx-notes" class="form-input" rows="2" maxlength="1000"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rx-doctor">Doctor</label>
+        <input type="text" id="rx-doctor" class="form-input" maxlength="100">
+      </div>
+    </div>
+    <div class="modal__footer">
+      <button class="btn btn--ghost" id="rx-modal-cancel" type="button">Cancel</button>
+      <button class="btn btn--primary" id="rx-modal-save" type="button">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal-backdrop no-print" id="delete-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+  <div class="modal modal--sm modal--confirm" data-confirm-only="true">
+    <div class="modal__header">
+      <div><div class="modal__title" style="color:var(--color-danger-dark);">Delete Prescription</div></div>
+    </div>
+    <div class="modal__body">
+      <p style="color:var(--color-text-secondary);">Delete this prescription? This action cannot be undone.</p>
+    </div>
+    <div class="modal__footer">
+      <button class="btn btn--ghost" id="delete-modal-cancel" type="button">Keep</button>
+      <button class="btn btn--danger" id="delete-modal-confirm" type="button">Delete</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.6/purify.min.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" crossorigin="anonymous"></script>
+<script src="../../config.js"></script>
+<script src="../../assets/js/utils.js"></script>
+<script src="../../assets/js/supabase.js"></script>
+<script src="../../assets/js/audit.js"></script>
+<script src="../../assets/js/admin-auth.js"></script>
+
+<script>
+'use strict';
+
+let adminSession = null;
+let filterPatientId = null;
+let pendingDeleteId = null;
+
+async function initPrescriptionsPage() {
+  adminSession = await requireAdminAuth();
+  if (!adminSession) return;
+
+  populateAdminNavbar(adminSession);
+  initAdminNavbarMobile();
+
+  // Check for patient_id in URL
+  const params = new URLSearchParams(window.location.search);
+  filterPatientId = params.get('patient_id') || null;
+
+  if (filterPatientId) {
+    document.getElementById('filters-panel').style.display = 'none';
+    document.getElementById('back-to-patient-btn').style.display = '';
+    document.getElementById('back-to-patient-btn').addEventListener('click', () => {
+      window.location.href = `/admin/patients/verify.html?patient_id=${filterPatientId}`;
+    });
+    await loadPatientHeader(filterPatientId);
+    await loadPrescriptions({ patientId: filterPatientId });
+  } else {
+    await loadPrescriptions({});
+  }
+
+  document.getElementById('search-btn')?.addEventListener('click', handleSearch);
+  document.getElementById('qr-scan-btn')?.addEventListener('click', startQRScan);
+  document.getElementById('qr-cancel-btn')?.addEventListener('click', cancelQRScan);
+  document.getElementById('rx-modal-close').addEventListener('click', () => closeModal('rx-modal'));
+  document.getElementById('rx-modal-cancel').addEventListener('click', () => closeModal('rx-modal'));
+  document.getElementById('rx-modal-save').addEventListener('click', saveRx);
+  document.getElementById('delete-modal-cancel').addEventListener('click', () => closeModal('delete-modal'));
+  document.getElementById('delete-modal-confirm').addEventListener('click', confirmDelete);
+}
+
+async function loadPatientHeader(patientId) {
+  try {
+    const db = getDB();
+    const { data } = await db.from('patients').select('full_name,unique_patient_id,age,gender').eq('id', patientId).single();
+    if (data) {
+      document.getElementById('ph-name').textContent = data.full_name;
+      document.getElementById('ph-details').textContent = `${data.unique_patient_id} · ${data.age} yrs · ${data.gender || ''}`;
+      document.getElementById('page-subtitle').textContent = `Prescriptions for ${data.full_name}`;
+      document.getElementById('patient-header').style.display = '';
+    }
+  } catch {}
+}
+
+async function handleSearch() {
+  const query = document.getElementById('search-query').value.trim();
+  const dateFrom = document.getElementById('date-from').value;
+  const dateTo = document.getElementById('date-to').value;
+  await loadPrescriptions({ query, dateFrom, dateTo });
+}
+
+async function loadPrescriptions({ patientId, query, dateFrom, dateTo } = {}) {
+  document.getElementById('loading').style.display = '';
+  document.getElementById('empty-state').style.display = 'none';
+  document.getElementById('rx-list').style.display = 'none';
+
+  try {
+    const db = getDB();
+    let q = db.from('prescriptions').select('*, patients(unique_patient_id,full_name,age,gender)').order('issued_at', { ascending: false });
+
+    if (patientId) q = q.eq('patient_id', patientId);
+    if (dateFrom) q = q.gte('issued_at', dateFrom);
+    if (dateTo) q = q.lte('issued_at', dateTo + 'T23:59:59');
+
+    const { data, error } = await q.limit(100);
+    document.getElementById('loading').style.display = 'none';
+    if (error) throw new Error(error.message);
+
+    let prescriptions = data || [];
+    if (query) {
+      const lq = query.toLowerCase();
+      prescriptions = prescriptions.filter(rx => {
+        const p = rx.patients || {};
+        return (p.full_name || '').toLowerCase().includes(lq) ||
+               (p.unique_patient_id || '').toLowerCase().includes(lq) ||
+               (rx.diagnosis || '').toLowerCase().includes(lq);
+      });
+    }
+
+    if (prescriptions.length === 0) {
+      document.getElementById('empty-state').style.display = '';
+      return;
+    }
+
+    renderPrescriptions(prescriptions);
+  } catch (err) {
+    document.getElementById('loading').style.display = 'none';
+    Toast.error('Load Failed', err.message);
+  }
+}
+
+function renderPrescriptions(prescriptions) {
+  const container = document.getElementById('rx-list');
+  const now = new Date();
+
+  container.innerHTML = prescriptions.map(rx => {
+    const patient = rx.patients || {};
+    const issuedAt = rx.issued_at
+      ? new Date(rx.issued_at).toLocaleString('en-GB', { timeZone: 'Asia/Colombo', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+      : '—';
+    const isCollected = rx.pharmacy_collected;
+    const isExpired = rx.valid_until && new Date(rx.valid_until) < now;
+
+    // Pharmacy status badge
+    let pharmacyBadge = '';
+    if (isCollected) {
+      const collectedAt = rx.collected_at
+        ? new Date(rx.collected_at).toLocaleString('en-GB', { timeZone: 'Asia/Colombo', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+        : '';
+      pharmacyBadge = `<span style="background:#d1fae5;color:#065f46;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700;">✅ Dispensed${collectedAt ? ' · ' + collectedAt : ''}</span>`;
+    } else if (isExpired) {
+      pharmacyBadge = `<span style="background:#fee2e2;color:#991b1b;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700;">⚠️ Expired</span>`;
+    } else {
+      pharmacyBadge = `<span style="background:#fef3c7;color:#92400e;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700;">⏳ Pending Dispensing</span>`;
+    }
+
+    // Booking type badge
+    const bookingBadge = rx.booking_type
+      ? `<span style="background:${rx.booking_type==='opd'?'#dbeafe':'#ede9fe'};color:${rx.booking_type==='opd'?'#1e40af':'#6d28d9'};padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;">${rx.booking_type.toUpperCase()}</span>`
+      : '';
+
+    return `
+      <div class="card rx-card" data-rx-id="${rx.id}" style="border-left:3px solid ${isCollected ? 'var(--color-success,#10b981)' : 'var(--color-primary)'};">
+        <div class="card__body">
+          <!-- Header -->
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:var(--space-3);margin-bottom:var(--space-3);">
+            <div style="flex:1;">
+              <div style="display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;margin-bottom:var(--space-1);">
+                ${bookingBadge}
+                <span style="font-weight:700;font-size:var(--font-size-base);">${DOMPurify.sanitize(rx.diagnosis || 'Prescription')}</span>
+                ${pharmacyBadge}
+              </div>
+              ${!filterPatientId ? `
+                <div style="font-size:var(--font-size-sm);color:var(--color-text-secondary);">
+                  <strong>${DOMPurify.sanitize(patient.full_name || '—')}</strong>
+                  <span style="font-family:monospace;color:var(--color-text-muted);margin-left:var(--space-2);">${DOMPurify.sanitize(patient.unique_patient_id || '')}</span>
+                </div>` : ''}
+              ${rx.doctor_name ? `<div style="font-size:var(--font-size-sm);color:var(--color-text-muted);">Dr. ${DOMPurify.sanitize(rx.doctor_name)}${rx.doctor_reg_number ? ' · ' + DOMPurify.sanitize(rx.doctor_reg_number) : ''}</div>` : ''}
+            </div>
+            <div style="display:flex;align-items:center;gap:var(--space-2);flex-shrink:0;">
+              <span style="font-size:var(--font-size-xs);color:var(--color-text-muted);">${issuedAt}</span>
+              ${adminSession.role !== 'pharmacy_admin' ? `
+              <button class="btn btn--ghost btn--sm no-print" onclick="openEditRx('${rx.id}')" type="button">✏️ Edit</button>
+              <button class="btn btn--danger btn--sm no-print" onclick="openDeleteModal('${rx.id}')" type="button">🗑</button>
+              ` : ''}
+            </div>
+          </div>
+
+          <!-- Medicines -->
+          <div style="background:var(--color-bg-secondary);border-radius:var(--radius-md);padding:var(--space-3) var(--space-4);margin-bottom:var(--space-2);">
+            <div style="font-size:var(--font-size-xs);font-weight:700;color:var(--color-text-muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:var(--space-2);">💊 Medicines</div>
+            <pre style="white-space:pre-wrap;font-family:inherit;font-size:var(--font-size-sm);margin:0;color:var(--color-text-primary);">${DOMPurify.sanitize(rx.medicines || '—')}</pre>
+          </div>
+
+          ${rx.notes ? `
+          <div style="font-size:var(--font-size-sm);color:var(--color-text-secondary);margin-top:var(--space-2);">
+            <strong>Notes:</strong> ${DOMPurify.sanitize(rx.notes)}
+          </div>` : ''}
+
+          ${rx.valid_until ? `
+          <div style="font-size:var(--font-size-xs);color:${isExpired ? 'var(--color-danger-dark)' : 'var(--color-text-muted)'};margin-top:var(--space-2);">
+            Valid until: ${new Date(rx.valid_until).toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'numeric' })}
+          </div>` : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  container.style.display = 'flex';
+  window._rxData = prescriptions;
+}
+
+function openEditRx(rxId) {
+  if (adminSession?.role === 'pharmacy_admin') { Toast.warning('Access Denied', 'Pharmacy admin cannot edit prescriptions.'); return; }
+  const rx = (window._rxData || []).find(r => r.id === rxId);
+  if (!rx) return;
+  document.getElementById('rx-edit-id').value = rxId;
+  document.getElementById('rx-modal-subtitle').textContent = rx.diagnosis || '';
+  document.getElementById('rx-diagnosis').value = rx.diagnosis || '';
+  document.getElementById('rx-medicines').value = rx.medicines || '';
+  document.getElementById('rx-notes').value = rx.notes || '';
+  document.getElementById('rx-doctor').value = rx.doctor_name || '';
+  openModal('rx-modal');
+}
+
+function openDeleteModal(rxId) {
+  if (adminSession?.role === 'pharmacy_admin') { Toast.warning('Access Denied', 'Pharmacy admin cannot delete prescriptions.'); return; }
+  pendingDeleteId = rxId;
+  openModal('delete-modal');
+}
+
+async function saveRx() {
+  const rxId = document.getElementById('rx-edit-id').value;
+  const diagnosis = document.getElementById('rx-diagnosis').value.trim();
+  const medicines = document.getElementById('rx-medicines').value.trim();
+  const notes = document.getElementById('rx-notes').value.trim();
+  const doctorName = document.getElementById('rx-doctor').value.trim();
+  const saveBtn = document.getElementById('rx-modal-save');
+
+  if (!diagnosis || !medicines) { Toast.warning('Validation', 'Diagnosis and medicines are required.'); return; }
+
+  disableSubmitButton(saveBtn, 'Saving…');
+  try {
+    const db = getDB();
+    const { error } = await db.from('prescriptions').update({
+      diagnosis,
+      medicines,
+      notes: notes || null,
+      doctor_name: doctorName || null,
+    }).eq('id', rxId);
+
+    if (error) {
+      Toast.error('Save Failed', error.message);
+    } else {
+      await auditLog(adminSession.id, 'update_prescription', 'prescriptions', rxId, { diagnosis });
+      Toast.success('Saved', 'Prescription updated.');
+      closeModal('rx-modal');
+      await loadPrescriptions({ patientId: filterPatientId });
+    }
+  } catch (err) {
+    Toast.error('Error', err.message);
+  } finally {
+    enableSubmitButton(saveBtn);
+  }
+}
+
+async function confirmDelete() {
+  if (!pendingDeleteId) return;
+  const deleteBtn = document.getElementById('delete-modal-confirm');
+  disableSubmitButton(deleteBtn, 'Deleting…');
+  try {
+    const db = getDB();
+    const { error } = await db.from('prescriptions').delete().eq('id', pendingDeleteId);
+    if (error) {
+      Toast.error('Delete Failed', error.message);
+    } else {
+      await auditLog(adminSession.id, 'delete_prescription', 'prescriptions', pendingDeleteId, {});
+      Toast.success('Deleted', 'Prescription deleted.');
+      closeModal('delete-modal');
+      await loadPrescriptions({ patientId: filterPatientId });
+    }
+  } catch (err) {
+    Toast.error('Error', err.message);
+  } finally {
+    enableSubmitButton(deleteBtn);
+    pendingDeleteId = null;
+  }
+}
+
+// ── QR Scanner ──────────────────────────────────────────────────────────────
+let html5QrScanner = null;
+
+function startQRScan() {
+  if (!window.Html5Qrcode) {
+    Toast.error('QR Error', 'QR scanner library not loaded. Please check internet connection.');
+    return;
+  }
+  document.getElementById('qr-scanner-panel').style.display = '';
+  document.getElementById('qr-scan-btn').disabled = true;
+
+  html5QrScanner = new Html5Qrcode('qr-reader');
+  html5QrScanner.start(
+    { facingMode: 'environment' },
+    { fps: 10, qrbox: { width: 250, height: 250 } },
+    async (decodedText) => {
+      await cancelQRScan();
+      const pid = decodedText.trim().toUpperCase();
+      document.getElementById('search-query').value = pid;
+      await handleSearch();
+      Toast.success('QR Scanned', 'Showing prescriptions for ' + pid);
+    },
+    () => {}
+  ).catch(err => {
+    Toast.error('Camera Error', 'Could not access camera: ' + err);
+    document.getElementById('qr-scanner-panel').style.display = 'none';
+    document.getElementById('qr-scan-btn').disabled = false;
+  });
+}
+
+async function cancelQRScan() {
+  document.getElementById('qr-scanner-panel').style.display = 'none';
+  document.getElementById('qr-scan-btn').disabled = false;
+  if (html5QrScanner) {
+    try { await html5QrScanner.stop(); } catch {}
+    html5QrScanner = null;
+  }
+}
+
+document.addEventListener('DOMContentLoaded', initPrescriptionsPage);
+</script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('../../sw.js').catch(function () {});
+    });
+  }
+</script>
+</body>
+</html>

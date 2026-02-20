@@ -1,0 +1,57 @@
+{
+  "name": "Ashraff Hospital Kalmunai",
+  "short_name": "AMH Hospital",
+  "description": "Ashraff Hospital Kalmunai — Patient Management System. Book appointments, view prescriptions and manage your health records.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#1A3C6E",
+  "theme_color": "#1A3C6E",
+  "lang": "en",
+  "categories": ["health", "medical"],
+  "icons": [
+    {
+      "src": "assets/images/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/images/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    },
+    {
+      "src": "assets/images/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Book OPD Appointment",
+      "short_name": "Book OPD",
+      "description": "Book an OPD appointment",
+      "url": "./patient/opd-booking.html",
+      "icons": [{ "src": "assets/images/icon.svg", "sizes": "any" }]
+    },
+    {
+      "name": "My Prescriptions",
+      "short_name": "Prescriptions",
+      "description": "View your prescriptions",
+      "url": "./patient/prescriptions.html",
+      "icons": [{ "src": "assets/images/icon.svg", "sizes": "any" }]
+    },
+    {
+      "name": "Booking History",
+      "short_name": "History",
+      "description": "View your appointment history",
+      "url": "./patient/booking-history.html",
+      "icons": [{ "src": "assets/images/icon.svg", "sizes": "any" }]
+    }
+  ],
+  "prefer_related_applications": false
+}

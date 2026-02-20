@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Maskable-safe background (full bleed, safe zone is central 80%) -->
+  <rect width="512" height="512" fill="#1A3C6E"/>
+
+  <!-- White hospital cross — centred, within safe zone -->
+  <!-- Vertical bar -->
+  <rect x="208" y="104" width="96" height="304" fill="#ffffff" rx="14"/>
+  <!-- Horizontal bar -->
+  <rect x="104" y="208" width="304" height="96" fill="#ffffff" rx="14"/>
+
+  <!-- Small red heart at bottom-right of cross (optional accent) -->
+  <circle cx="316" cy="316" r="28" fill="#e53935"/>
+  <path d="M316 332 C316 332 298 318 298 307 C298 299 305 293 316 302 C327 293 334 299 334 307 C334 318 316 332 316 332Z" fill="#ffffff"/>
+</svg>

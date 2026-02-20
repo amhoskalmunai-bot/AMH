@@ -1,0 +1,797 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#1A3C6E">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="AMH Hospital">
+  <link rel="manifest" href="../../manifest.json">
+  <link rel="apple-touch-icon" href="../../assets/images/logo.png">
+  <title>Verify Patient — AMH Admin</title>
+  <link rel="icon" type="image/x-icon" href="../../assets/images/favicon.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../assets/css/main.css">
+  <link rel="stylesheet" href="../../assets/css/components.css">
+</head>
+<body>
+
+<nav class="navbar" role="navigation" aria-label="Admin navigation">
+  <a href="../dashboard.html" class="navbar__brand">
+    <img src="../../assets/images/logo.png" class="navbar__logo" alt="AMH" style="width:36px;height:36px;object-fit:contain;" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+    <div class="navbar__logo" aria-hidden="true" style="display:none;width:36px;height:36px;align-items:center;justify-content:center;font-size:20px;">🏥</div>
+    <div class="navbar__brand-text">
+      <span class="navbar__brand-name">AMH Admin</span>
+      <span class="navbar__brand-sub">Patient Verification</span>
+    </div>
+  </a>
+  <nav class="navbar__nav">
+    <a href="../dashboard.html" class="navbar__link">🏠 Dashboard</a>
+    <a href="../patients/verify.html" class="navbar__link navbar__link--active" aria-current="page">🔍 Verify Patient</a>
+    <a href="../patients/prescriptions.html" class="navbar__link">💊 Prescriptions</a>
+    <a href="../pharmacy/dispense.html" class="navbar__link">🧪 Pharmacy</a>
+  </nav>
+  <div class="navbar__actions">
+    <div class="navbar__user">
+      <div class="navbar__user-avatar" id="admin-nav-avatar">?</div>
+      <span class="navbar__user-name" id="admin-nav-name">Loading...</span>
+    </div>
+    <button class="navbar__logout" data-action="admin-logout" type="button">🚪 Logout</button>
+  </div>
+  <button class="navbar__menu-toggle" id="navbar-menu-toggle" aria-label="Open menu" type="button">
+    <span></span><span></span><span></span>
+  </button>
+</nav>
+
+<div class="navbar__mobile-nav" id="navbar-mobile-nav">
+  <a href="../dashboard.html" class="navbar__link">🏠 Dashboard</a>
+  <a href="../patients/verify.html" class="navbar__link navbar__link--active">🔍 Verify Patient</a>
+  <a href="../patients/prescriptions.html" class="navbar__link">💊 Prescriptions</a>
+  <a href="../pharmacy/dispense.html" class="navbar__link">🧪 Pharmacy</a>
+  <button class="navbar__logout" data-action="admin-logout" style="margin-top:var(--space-4);width:100%;justify-content:center;" type="button">🚪 Logout</button>
+</div>
+
+<main class="page-main" style="max-width:900px;margin:var(--navbar-height) auto 0;">
+  <div class="page-header">
+    <h1 class="page-header__title">🔍 Verify Patient</h1>
+    <p class="page-header__subtitle">Search patient by ID, NIC, phone number, or scan QR code</p>
+  </div>
+
+  <!-- Search Panel -->
+  <div class="card" style="margin-bottom:var(--space-6);">
+    <div class="card__body">
+      <div style="display:flex;gap:var(--space-3);flex-wrap:wrap;">
+        <div style="flex:1;min-width:220px;">
+          <label class="form-label" for="search-query">Search Patient</label>
+          <input
+            type="search"
+            id="search-query"
+            class="form-input"
+            placeholder="Patient ID, NIC, name, or phone…"
+            aria-label="Search patient"
+            autocomplete="off"
+          >
+        </div>
+        <div style="display:flex;align-items:flex-end;gap:var(--space-2);">
+          <button class="btn btn--primary" id="search-btn" type="button">🔍 Search</button>
+          <button class="btn btn--ghost" id="qr-scan-btn" type="button" title="Scan QR Code">📷 Scan QR</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- QR Scanner Panel (hidden by default) -->
+  <div class="card" id="qr-scanner-panel" style="display:none;margin-bottom:var(--space-6);">
+    <div class="card__body" style="text-align:center;">
+      <p style="color:var(--color-text-secondary);margin-bottom:var(--space-4);">Point camera at patient's QR code</p>
+      <div id="qr-reader" style="max-width:400px;margin:0 auto;"></div>
+      <button class="btn btn--ghost" id="qr-cancel-btn" style="margin-top:var(--space-4);" type="button">✕ Cancel Scan</button>
+    </div>
+  </div>
+
+  <!-- Loading -->
+  <div id="search-loading" style="display:none;text-align:center;padding:var(--space-8);">
+    <div class="spinner"></div>
+    <p style="color:var(--color-text-muted);margin-top:var(--space-3);">Searching...</p>
+  </div>
+
+  <!-- No Results -->
+  <div id="no-results" class="empty-state" style="display:none;">
+    <div class="empty-state__icon">🔍</div>
+    <div class="empty-state__title">No Patient Found</div>
+    <div class="empty-state__text">No patient matched your search. Try different search terms.</div>
+  </div>
+
+  <!-- Search Results (multiple) -->
+  <div id="search-results" style="display:none;margin-bottom:var(--space-6);">
+    <h2 style="font-size:var(--font-size-base);font-weight:600;margin-bottom:var(--space-4);color:var(--color-text-secondary);">
+      Search Results (<span id="results-count">0</span>)
+    </h2>
+    <div id="results-list" style="display:flex;flex-direction:column;gap:var(--space-3);"></div>
+  </div>
+
+  <!-- Patient Detail Card -->
+  <div id="patient-detail" style="display:none;">
+    <div class="card">
+      <div class="card__body">
+        <!-- Header -->
+        <div style="display:flex;align-items:flex-start;gap:var(--space-5);flex-wrap:wrap;margin-bottom:var(--space-6);">
+          <div style="width:64px;height:64px;background:var(--color-primary-tint);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:28px;flex-shrink:0;">👤</div>
+          <div style="flex:1;">
+            <h2 id="pd-name" style="font-size:var(--font-size-xl);font-weight:700;margin-bottom:var(--space-1);"></h2>
+            <div style="display:flex;gap:var(--space-3);flex-wrap:wrap;align-items:center;">
+              <span id="pd-pid" style="font-family:monospace;font-size:var(--font-size-sm);background:var(--color-bg-secondary);padding:var(--space-1) var(--space-2);border-radius:var(--radius-sm);font-weight:600;"></span>
+              <span id="pd-status-badge" class="badge"></span>
+            </div>
+          </div>
+          <div style="display:flex;gap:var(--space-2);flex-wrap:wrap;">
+            <button class="btn btn--ghost btn--sm" id="hdr-print-card-btn" type="button">🖨 Print Card</button>
+            <button class="btn btn--ghost btn--sm" id="hdr-download-card-btn" type="button">⬇️ Download PNG</button>
+            <button class="btn btn--ghost btn--sm" id="add-prescription-btn" type="button">💊 Add Rx</button>
+          </div>
+        </div>
+
+        <!-- Details Grid -->
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:var(--space-4);margin-bottom:var(--space-6);">
+          <div>
+            <div class="form-label">Age</div>
+            <div id="pd-age" style="font-weight:500;"></div>
+          </div>
+          <div>
+            <div class="form-label">Gender</div>
+            <div id="pd-gender" style="font-weight:500;"></div>
+          </div>
+          <div>
+            <div class="form-label">NIC Number</div>
+            <div id="pd-nic" style="font-weight:500;font-family:monospace;"></div>
+          </div>
+          <div>
+            <div class="form-label">Phone</div>
+            <div id="pd-phone" style="font-weight:500;"></div>
+          </div>
+          <div style="grid-column:1/-1;">
+            <div class="form-label">Address</div>
+            <div id="pd-address" style="font-weight:500;"></div>
+          </div>
+          <div id="guardian-section" style="display:none;grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:var(--space-4);">
+            <div>
+              <div class="form-label">Guardian Name</div>
+              <div id="pd-guardian" style="font-weight:500;"></div>
+            </div>
+            <div>
+              <div class="form-label">Guardian Phone</div>
+              <div id="pd-guardian-phone" style="font-weight:500;"></div>
+            </div>
+          </div>
+          <div>
+            <div class="form-label">Registered</div>
+            <div id="pd-registered" style="font-weight:500;font-size:var(--font-size-sm);"></div>
+          </div>
+        </div>
+
+        <!-- Patient ID Card Preview -->
+        <div style="margin-bottom:var(--space-6);">
+          <h3 style="font-size:var(--font-size-base);font-weight:600;margin-bottom:var(--space-3);">Patient ID Card</h3>
+          <div id="pd-card-container"></div>
+        </div>
+
+        <!-- Today's Bookings -->
+        <div>
+          <h3 style="font-size:var(--font-size-base);font-weight:600;margin-bottom:var(--space-3);">Today's Bookings</h3>
+          <div id="pd-bookings" style="display:flex;flex-direction:column;gap:var(--space-2);">
+            <div class="skeleton skeleton--text"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Recent Prescriptions -->
+    <div style="margin-top:var(--space-5);">
+      <div class="flex-between" style="margin-bottom:var(--space-4);">
+        <h3 style="font-size:var(--font-size-base);font-weight:600;">Recent Prescriptions</h3>
+        <button class="btn btn--ghost btn--sm" id="view-all-rx-btn" type="button">View All →</button>
+      </div>
+      <div id="pd-prescriptions" style="display:flex;flex-direction:column;gap:var(--space-3);">
+        <div class="skeleton skeleton--card"></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- Add Prescription Modal -->
+<div class="modal-backdrop" id="rx-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="rx-modal-title">
+  <div class="modal" style="max-width:560px;">
+    <div class="modal__header">
+      <div>
+        <div class="modal__title" id="rx-modal-title">💊 Add Prescription</div>
+        <div class="modal__subtitle" id="rx-modal-subtitle"></div>
+      </div>
+      <button class="modal__close" id="rx-modal-close" aria-label="Close" type="button">✕</button>
+    </div>
+    <div class="modal__body">
+      <input type="hidden" id="rx-patient-id">
+      <input type="hidden" id="rx-booking-id">
+      <input type="hidden" id="rx-booking-type">
+
+      <!-- Step 1: Select Booking -->
+      <div id="rx-step-booking">
+        <div style="background:var(--color-primary-tint);border-radius:var(--radius-md);padding:var(--space-3) var(--space-4);margin-bottom:var(--space-4);">
+          <div style="font-size:var(--font-size-sm);font-weight:600;color:var(--color-primary);margin-bottom:var(--space-1);">Step 1 — Select the booking for this prescription</div>
+          <div style="font-size:var(--font-size-xs);color:var(--color-text-muted);">Prescriptions must be linked to a patient booking (OPD or Clinic).</div>
+        </div>
+        <div id="rx-bookings-list" style="display:flex;flex-direction:column;gap:var(--space-2);">
+          <div class="skeleton skeleton--text"></div>
+        </div>
+        <div id="rx-no-bookings" style="display:none;text-align:center;padding:var(--space-5);color:var(--color-text-muted);">
+          <div style="font-size:24px;margin-bottom:var(--space-2);">📋</div>
+          <div style="font-weight:600;margin-bottom:var(--space-1);">No Bookings Found</div>
+          <div style="font-size:var(--font-size-sm);">This patient has no OPD or clinic bookings today.</div>
+        </div>
+      </div>
+
+      <!-- Step 2: Write Prescription (shown after booking selected) -->
+      <div id="rx-step-form" style="display:none;">
+        <!-- Selected booking banner -->
+        <div id="rx-selected-booking-banner" style="background:var(--color-success-light,#ecfdf5);border:1px solid var(--color-success,#10b981);border-radius:var(--radius-md);padding:var(--space-3) var(--space-4);margin-bottom:var(--space-4);display:flex;align-items:center;justify-content:space-between;">
+          <div>
+            <div style="font-size:var(--font-size-xs);color:var(--color-success-dark,#065f46);font-weight:600;margin-bottom:2px;">✅ Booking Selected</div>
+            <div id="rx-selected-booking-text" style="font-size:var(--font-size-sm);font-weight:600;color:var(--color-text-primary);"></div>
+          </div>
+          <button type="button" id="rx-change-booking-btn" class="btn btn--ghost btn--sm">Change</button>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label form-label--required" for="rx-diagnosis">Diagnosis</label>
+          <input type="text" id="rx-diagnosis" class="form-input" placeholder="e.g. Hypertension, Type 2 Diabetes" maxlength="200" aria-required="true">
+        </div>
+        <div class="form-group">
+          <label class="form-label form-label--required" for="rx-medicines">Medicines &amp; Dosage</label>
+          <textarea id="rx-medicines" class="form-input" rows="4" placeholder="e.g.&#10;Tab. Amlodipine 5mg — 1 tab once daily&#10;Syr. Paracetamol 250mg — 5ml three times daily" maxlength="2000" aria-required="true"></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="rx-notes">Additional Notes</label>
+          <textarea id="rx-notes" class="form-input" rows="2" placeholder="Follow-up date, dietary instructions…" maxlength="1000"></textarea>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="rx-doctor">Doctor Name</label>
+            <input type="text" id="rx-doctor" class="form-input" placeholder="e.g. Dr. Ahmed Farook" maxlength="100">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="rx-reg-number">Reg. Number</label>
+            <input type="text" id="rx-reg-number" class="form-input" placeholder="e.g. SLMC/12345" maxlength="50">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="rx-valid-until">Valid Until <span style="color:var(--color-text-muted);font-weight:400;">(optional)</span></label>
+          <input type="date" id="rx-valid-until" class="form-input">
+        </div>
+      </div>
+    </div>
+    <div class="modal__footer">
+      <button class="btn btn--ghost" id="rx-modal-cancel" type="button">Cancel</button>
+      <button class="btn btn--primary" id="rx-modal-save" type="button" style="display:none;">💾 Save Prescription</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.6/purify.min.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" crossorigin="anonymous"></script>
+<script src="../../config.js"></script>
+<script src="../../assets/js/utils.js"></script>
+<script src="../../assets/js/supabase.js"></script>
+<script src="../../assets/js/audit.js"></script>
+<script src="../../assets/js/admin-auth.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js" crossorigin="anonymous"></script>
+<script src="../../assets/js/qr.js"></script>
+<script src="../../assets/js/card.js"></script>
+
+<script>
+'use strict';
+
+let adminSession = null;
+let currentPatient = null;
+
+async function initVerifyPage() {
+  adminSession = await requireAdminAuth();
+  if (!adminSession) return;
+
+  populateAdminNavbar(adminSession);
+  initAdminNavbarMobile();
+
+  document.getElementById('search-btn').addEventListener('click', handleSearch);
+  document.getElementById('search-query').addEventListener('keydown', e => {
+    if (e.key === 'Enter') handleSearch();
+  });
+
+  document.getElementById('qr-scan-btn').addEventListener('click', startQRScan);
+  document.getElementById('qr-cancel-btn').addEventListener('click', cancelQRScan);
+
+  document.getElementById('add-prescription-btn').addEventListener('click', openRxModal);
+  document.getElementById('rx-modal-close').addEventListener('click', () => closeModal('rx-modal'));
+  document.getElementById('rx-modal-cancel').addEventListener('click', () => closeModal('rx-modal'));
+  document.getElementById('rx-modal-save').addEventListener('click', saveRx);
+
+  document.getElementById('view-all-rx-btn').addEventListener('click', () => {
+    if (currentPatient) {
+      window.location.href = `../patients/prescriptions.html?patient_id=${currentPatient.id}`;
+    }
+  });
+
+  document.getElementById('hdr-print-card-btn').addEventListener('click', () => {
+    if (currentPatient && typeof printPatientCard === 'function') {
+      printPatientCard(currentPatient.unique_patient_id);
+    }
+  });
+
+  document.getElementById('hdr-download-card-btn').addEventListener('click', () => {
+    if (currentPatient && typeof downloadPatientCardAsPNG === 'function') {
+      downloadPatientCardAsPNG(currentPatient);
+    }
+  });
+
+  // Check URL param for pre-filled search
+  const params = new URLSearchParams(window.location.search);
+  const pid = params.get('patient_id') || params.get('q');
+  if (pid) {
+    document.getElementById('search-query').value = pid;
+    await handleSearch();
+  }
+}
+
+async function handleSearch() {
+  const query = document.getElementById('search-query').value.trim();
+  if (!query) {
+    Toast.warning('Search', 'Please enter a patient ID, NIC, name or phone number.');
+    return;
+  }
+
+  hideAllPanels();
+  document.getElementById('search-loading').style.display = '';
+
+  try {
+    const db = getDB();
+    const { data, error } = await db
+      .from('patients')
+      .select('*')
+      .or(`unique_patient_id.ilike.%${query}%,nic_number.ilike.%${query}%,full_name.ilike.%${query}%,phone_number.ilike.%${query}%`)
+      .eq('is_active', true)
+      .limit(20);
+
+    document.getElementById('search-loading').style.display = 'none';
+
+    if (error) throw new Error(error.message);
+
+    if (!data || data.length === 0) {
+      document.getElementById('no-results').style.display = '';
+      return;
+    }
+
+    if (data.length === 1) {
+      await showPatientDetail(data[0]);
+    } else {
+      showSearchResults(data);
+    }
+  } catch (err) {
+    document.getElementById('search-loading').style.display = 'none';
+    Toast.error('Search Failed', err.message);
+  }
+}
+
+function hideAllPanels() {
+  ['no-results', 'search-results', 'patient-detail', 'search-loading'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = 'none';
+  });
+  currentPatient = null;
+}
+
+function showSearchResults(patients) {
+  const container = document.getElementById('results-list');
+  document.getElementById('results-count').textContent = patients.length;
+  container.innerHTML = patients.map(p => `
+    <div class="card card--hover" style="cursor:pointer;" onclick="selectPatient('${p.id}')" role="button" tabindex="0">
+      <div class="card__body" style="display:flex;align-items:center;gap:var(--space-4);">
+        <div style="font-size:24px;">👤</div>
+        <div style="flex:1;">
+          <div style="font-weight:600;">${DOMPurify.sanitize(p.full_name)}</div>
+          <div style="font-size:var(--font-size-sm);color:var(--color-text-secondary);">
+            ${DOMPurify.sanitize(p.unique_patient_id)} · ${p.age} yrs · ${DOMPurify.sanitize(p.gender || '')}
+          </div>
+          ${p.phone_number ? `<div style="font-size:var(--font-size-sm);color:var(--color-text-muted);">${DOMPurify.sanitize(p.phone_number)}</div>` : ''}
+        </div>
+        <div style="color:var(--color-primary);font-size:var(--font-size-lg);">→</div>
+      </div>
+    </div>
+  `).join('');
+
+  // Store for selectPatient
+  window._searchResults = patients;
+  document.getElementById('search-results').style.display = '';
+}
+
+async function selectPatient(patientId) {
+  const p = (window._searchResults || []).find(x => x.id === patientId);
+  if (p) {
+    document.getElementById('search-results').style.display = 'none';
+    await showPatientDetail(p);
+  }
+}
+
+async function showPatientDetail(patient) {
+  currentPatient = patient;
+
+  document.getElementById('pd-name').textContent = patient.full_name;
+  document.getElementById('pd-pid').textContent = patient.unique_patient_id;
+  document.getElementById('pd-status-badge').textContent = patient.is_active ? 'Active' : 'Inactive';
+  document.getElementById('pd-status-badge').className = 'badge ' + (patient.is_active ? 'badge--active' : 'badge--inactive');
+  document.getElementById('pd-age').textContent = patient.age ? patient.age + ' years' : '—';
+  document.getElementById('pd-gender').textContent = patient.gender || '—';
+  document.getElementById('pd-nic').textContent = patient.nic_number || '—';
+  document.getElementById('pd-phone').textContent = patient.phone_number || '—';
+  document.getElementById('pd-address').textContent = patient.address || '—';
+  document.getElementById('pd-registered').textContent = patient.created_at
+    ? new Date(patient.created_at).toLocaleDateString('en-GB', { timeZone: 'Asia/Colombo', day: '2-digit', month: 'short', year: 'numeric' })
+    : '—';
+
+  const guardianSection = document.getElementById('guardian-section');
+  if (patient.guardian_name) {
+    guardianSection.style.display = 'grid';
+    document.getElementById('pd-guardian').textContent = patient.guardian_name;
+    document.getElementById('pd-guardian-phone').textContent = patient.guardian_phone || '—';
+  } else {
+    guardianSection.style.display = 'none';
+  }
+
+  document.getElementById('patient-detail').style.display = '';
+
+  // Render patient ID card using card.js
+  const pdCardContainer = document.getElementById('pd-card-container');
+  if (pdCardContainer && typeof renderPatientCard === 'function') {
+    pdCardContainer.innerHTML = '';
+    await renderPatientCard(pdCardContainer, {
+      unique_patient_id: patient.unique_patient_id,
+      full_name:         patient.full_name,
+      age:               String(patient.age || ''),
+      gender:            patient.gender || '',
+      phone_number:      patient.phone_number || '',
+      nic_number:        patient.nic_number || 'Not provided',
+      created_at:        patient.created_at,
+    }, { showActions: false });
+  }
+
+  await Promise.all([
+    loadTodayBookings(patient.id),
+    loadRecentPrescriptions(patient.id),
+  ]);
+
+  await auditLog(adminSession.id, 'view_patient', 'patients', patient.id, { patient_id: patient.unique_patient_id });
+}
+
+async function loadTodayBookings(patientId) {
+  const today = new Date().toLocaleDateString('en-CA');
+  const container = document.getElementById('pd-bookings');
+
+  try {
+    const db = getDB();
+    const [opdResult, clinicResult] = await Promise.all([
+      db.from('opd_bookings').select('*, opd_slot_templates(start_time,end_time)').eq('patient_id', patientId).eq('booking_date', today),
+      db.from('clinic_bookings').select('*, clinic_schedules(clinic_name,doctor_name)').eq('patient_id', patientId).eq('booking_date', today),
+    ]);
+
+    const opdBookings = (opdResult.data || []).map(b => ({
+      type: 'OPD',
+      token: b.slot_number || b.token_number,
+      status: b.status,
+      time: b.opd_slot_templates ? formatTimeRange(b.opd_slot_templates.start_time, b.opd_slot_templates.end_time) : '—',
+      label: 'OPD Appointment',
+    }));
+
+    const clinicBookings = (clinicResult.data || []).map(b => ({
+      type: 'Clinic',
+      token: b.token_number,
+      status: b.status,
+      time: '',
+      label: b.clinic_schedules ? (b.clinic_schedules.clinic_name + ' — ' + (b.clinic_schedules.doctor_name || '')) : 'Clinic',
+    }));
+
+    const all = [...opdBookings, ...clinicBookings];
+    if (all.length === 0) {
+      container.innerHTML = '<p style="color:var(--color-text-muted);font-size:var(--font-size-sm);">No bookings today.</p>';
+      return;
+    }
+
+    const STATUS_CLS = { booked: 'badge--info', called: 'badge--warning', seen: 'badge--active', cancelled: 'badge--inactive', no_show: 'badge--danger' };
+
+    container.innerHTML = all.map(b => `
+      <div style="display:flex;align-items:center;gap:var(--space-3);padding:var(--space-3);background:var(--color-bg-secondary);border-radius:var(--radius-md);">
+        <span class="badge badge--info">${b.type}</span>
+        <strong>#${b.token || '—'}</strong>
+        <span style="flex:1;color:var(--color-text-secondary);font-size:var(--font-size-sm);">${DOMPurify.sanitize(b.label)} ${b.time ? '· ' + b.time : ''}</span>
+        <span class="badge ${STATUS_CLS[b.status] || 'badge--info'}">${b.status}</span>
+      </div>
+    `).join('');
+  } catch (err) {
+    container.innerHTML = `<p style="color:var(--color-danger-dark);font-size:var(--font-size-sm);">Failed to load bookings.</p>`;
+  }
+}
+
+async function loadRecentPrescriptions(patientId) {
+  const container = document.getElementById('pd-prescriptions');
+  try {
+    const db = getDB();
+    const { data, error } = await db
+      .from('prescriptions')
+      .select('*')
+      .eq('patient_id', patientId)
+      .order('issued_at', { ascending: false })
+      .limit(3);
+
+    if (error) throw new Error(error.message);
+
+    if (!data || data.length === 0) {
+      container.innerHTML = '<p style="color:var(--color-text-muted);font-size:var(--font-size-sm);">No prescriptions on record.</p>';
+      return;
+    }
+
+    container.innerHTML = data.map(rx => `
+      <div class="card" style="border-left:3px solid var(--color-primary);">
+        <div class="card__body">
+          <div style="display:flex;justify-content:space-between;margin-bottom:var(--space-2);">
+            <strong>${DOMPurify.sanitize(rx.diagnosis || 'Prescription')}</strong>
+            <span style="font-size:var(--font-size-xs);color:var(--color-text-muted);">${rx.created_at ? new Date(rx.created_at).toLocaleDateString('en-GB') : ''}</span>
+          </div>
+          ${rx.doctor_name ? `<div style="font-size:var(--font-size-sm);color:var(--color-text-secondary);margin-bottom:var(--space-2);">Dr. ${DOMPurify.sanitize(rx.doctor_name)}</div>` : ''}
+          <pre style="font-size:var(--font-size-sm);white-space:pre-wrap;color:var(--color-text-secondary);font-family:inherit;margin:0;">${DOMPurify.sanitize((rx.medicines || '').substring(0, 200))}${(rx.medicines || '').length > 200 ? '…' : ''}</pre>
+        </div>
+      </div>
+    `).join('');
+  } catch (err) {
+    container.innerHTML = `<p style="color:var(--color-danger-dark);font-size:var(--font-size-sm);">Failed to load prescriptions.</p>`;
+  }
+}
+
+async function openRxModal() {
+  if (!currentPatient) return;
+
+  // Reset modal to Step 1
+  document.getElementById('rx-patient-id').value = currentPatient.id;
+  document.getElementById('rx-booking-id').value = '';
+  document.getElementById('rx-booking-type').value = '';
+  document.getElementById('rx-modal-subtitle').textContent = currentPatient.full_name + ' · ' + currentPatient.unique_patient_id;
+
+  // Clear form fields
+  ['rx-diagnosis','rx-medicines','rx-notes','rx-doctor','rx-reg-number','rx-valid-until'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+
+  // Show step 1 (booking select), hide step 2 (form)
+  showRxStep(1);
+  openModal('rx-modal');
+
+  // Load patient's bookings
+  await loadPatientBookingsForRx(currentPatient.id);
+}
+
+function showRxStep(step) {
+  document.getElementById('rx-step-booking').style.display = step === 1 ? '' : 'none';
+  document.getElementById('rx-step-form').style.display = step === 2 ? '' : 'none';
+  document.getElementById('rx-modal-save').style.display = step === 2 ? '' : 'none';
+}
+
+async function loadPatientBookingsForRx(patientId) {
+  const list = document.getElementById('rx-bookings-list');
+  const noBookings = document.getElementById('rx-no-bookings');
+  list.innerHTML = '<div class="skeleton skeleton--text"></div><div class="skeleton skeleton--text" style="margin-top:8px;"></div>';
+  noBookings.style.display = 'none';
+
+  try {
+    const db = getDB();
+    const today = new Date().toLocaleDateString('en-CA');
+
+    const [opdRes, clinicRes] = await Promise.all([
+      db.from('opd_bookings')
+        .select('id, slot_number, status, booking_date, opd_slot_templates(start_time, end_time)')
+        .eq('patient_id', patientId)
+        .order('booking_date', { ascending: false })
+        .limit(10),
+      db.from('clinic_bookings')
+        .select('id, slot_number, status, booking_date, clinic_schedules(clinic_name, doctor_name, start_time, end_time)')
+        .eq('patient_id', patientId)
+        .order('booking_date', { ascending: false })
+        .limit(10),
+    ]);
+
+    const bookings = [];
+
+    (opdRes.data || []).forEach(b => {
+      const time = b.opd_slot_templates
+        ? formatTimeRange(b.opd_slot_templates.start_time, b.opd_slot_templates.end_time)
+        : '';
+      const isToday = b.booking_date === today;
+      bookings.push({
+        id: b.id,
+        type: 'opd',
+        label: 'OPD Appointment',
+        sublabel: time,
+        token: b.slot_number,
+        status: b.status,
+        date: b.booking_date,
+        isToday,
+      });
+    });
+
+    (clinicRes.data || []).forEach(b => {
+      const cs = b.clinic_schedules || {};
+      const isToday = b.booking_date === today;
+      bookings.push({
+        id: b.id,
+        type: 'clinic',
+        label: cs.clinic_name || 'Clinic',
+        sublabel: cs.doctor_name ? 'Dr. ' + cs.doctor_name : '',
+        token: b.slot_number,
+        status: b.status,
+        date: b.booking_date,
+        isToday,
+      });
+    });
+
+    // Sort: today first, then by date desc
+    bookings.sort((a, b) => {
+      if (a.isToday && !b.isToday) return -1;
+      if (!a.isToday && b.isToday) return 1;
+      return b.date.localeCompare(a.date);
+    });
+
+    if (bookings.length === 0) {
+      list.innerHTML = '';
+      noBookings.style.display = '';
+      return;
+    }
+
+    const STATUS_COLOR = {
+      pending: '#f59e0b', verified: '#3b82f6', in_consultation: '#8b5cf6',
+      completed: '#10b981', cancelled: '#ef4444', no_show: '#6b7280',
+    };
+
+    list.innerHTML = bookings.map(b => {
+      const color = STATUS_COLOR[b.status] || '#6b7280';
+      const todayBadge = b.isToday
+        ? `<span style="background:#dcfce7;color:#166534;font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px;margin-left:6px;">TODAY</span>`
+        : `<span style="font-size:11px;color:#888;margin-left:6px;">${b.date}</span>`;
+      return `
+        <div onclick="selectBookingForRx('${b.id}','${b.type}','${DOMPurify.sanitize(b.label)}','${DOMPurify.sanitize(b.sublabel)}','${b.token || ''}')"
+          style="display:flex;align-items:center;gap:12px;padding:12px 14px;border:2px solid #e5e7eb;border-radius:8px;cursor:pointer;transition:border-color .15s,background .15s;"
+          onmouseover="this.style.borderColor='#1A3C6E';this.style.background='#f0f4ff'"
+          onmouseout="this.style.borderColor='#e5e7eb';this.style.background=''">
+          <div style="width:36px;height:36px;border-radius:8px;background:${b.type==='opd'?'#dbeafe':'#ede9fe'};display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;">
+            ${b.type === 'opd' ? '🏥' : '🩺'}
+          </div>
+          <div style="flex:1;min-width:0;">
+            <div style="font-weight:600;font-size:14px;">${DOMPurify.sanitize(b.label)}${todayBadge}</div>
+            <div style="font-size:12px;color:#666;">${b.sublabel ? DOMPurify.sanitize(b.sublabel) + ' · ' : ''}Token #${b.token || '—'}</div>
+          </div>
+          <span style="background:${color}22;color:${color};font-size:11px;font-weight:600;padding:3px 8px;border-radius:4px;white-space:nowrap;">${b.status}</span>
+          <div style="color:#1A3C6E;font-size:18px;">→</div>
+        </div>`;
+    }).join('');
+
+  } catch (err) {
+    list.innerHTML = `<p style="color:var(--color-danger-dark);font-size:13px;">Failed to load bookings: ${DOMPurify.sanitize(err.message)}</p>`;
+  }
+}
+
+function selectBookingForRx(bookingId, bookingType, label, sublabel, token) {
+  document.getElementById('rx-booking-id').value = bookingId;
+  document.getElementById('rx-booking-type').value = bookingType;
+
+  const parts = [label];
+  if (sublabel) parts.push(sublabel);
+  if (token) parts.push('Token #' + token);
+  document.getElementById('rx-selected-booking-text').textContent = parts.join(' · ');
+
+  showRxStep(2);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('rx-change-booking-btn')?.addEventListener('click', () => showRxStep(1));
+});
+
+async function saveRx() {
+  const patientId    = document.getElementById('rx-patient-id').value;
+  const bookingId    = document.getElementById('rx-booking-id').value;
+  const bookingType  = document.getElementById('rx-booking-type').value;
+  const diagnosis    = document.getElementById('rx-diagnosis').value.trim();
+  const medicines    = document.getElementById('rx-medicines').value.trim();
+  const notes        = document.getElementById('rx-notes').value.trim();
+  const doctorName   = document.getElementById('rx-doctor').value.trim();
+  const doctorRegNum = document.getElementById('rx-reg-number').value.trim();
+  const validUntil   = document.getElementById('rx-valid-until').value || null;
+  const saveBtn      = document.getElementById('rx-modal-save');
+
+  if (!bookingId) { Toast.warning('Validation', 'Please select a booking first.'); showRxStep(1); return; }
+  if (!diagnosis)  { Toast.warning('Validation', 'Diagnosis is required.'); return; }
+  if (!medicines)  { Toast.warning('Validation', 'Medicines field is required.'); return; }
+
+  disableSubmitButton(saveBtn, 'Saving…');
+  try {
+    const db = getDB();
+    const payload = {
+      patient_id:         patientId,
+      booking_id:         bookingId,
+      booking_type:       bookingType,
+      diagnosis,
+      medicines,
+      notes:              notes || null,
+      doctor_name:        doctorName || null,
+      doctor_reg_number:  doctorRegNum || null,
+      valid_until:        validUntil,
+      issued_by:          adminSession.id,
+      issued_at:          new Date().toISOString(),
+    };
+
+    const { data, error } = await db.from('prescriptions').insert(payload).select().single();
+    if (error) {
+      Toast.error('Save Failed', error.message);
+    } else {
+      await auditLog(adminSession.id, 'create_prescription', 'prescriptions', data.id, { patient_id: patientId, booking_id: bookingId, diagnosis });
+      Toast.success('Prescription Saved', 'Prescription linked to booking and saved.');
+      closeModal('rx-modal');
+      await loadRecentPrescriptions(patientId);
+    }
+  } catch (err) {
+    Toast.error('Error', err.message);
+  } finally {
+    enableSubmitButton(saveBtn);
+  }
+}
+
+let html5QrScanner = null;
+
+function startQRScan() {
+  document.getElementById('qr-scanner-panel').style.display = '';
+
+  if (!window.Html5Qrcode) {
+    Toast.error('QR Error', 'QR scanner library not loaded. Please check internet connection.');
+    return;
+  }
+
+  html5QrScanner = new Html5Qrcode('qr-reader');
+  html5QrScanner.start(
+    { facingMode: 'environment' },
+    { fps: 10, qrbox: { width: 250, height: 250 } },
+    async (decodedText) => {
+      await cancelQRScan();
+      document.getElementById('search-query').value = decodedText.trim();
+      await handleSearch();
+    },
+    () => {}
+  ).catch(err => {
+    Toast.error('Camera Error', 'Could not access camera: ' + err);
+    document.getElementById('qr-scanner-panel').style.display = 'none';
+  });
+}
+
+async function cancelQRScan() {
+  document.getElementById('qr-scanner-panel').style.display = 'none';
+  if (html5QrScanner) {
+    try { await html5QrScanner.stop(); } catch {}
+    html5QrScanner = null;
+  }
+}
+
+document.addEventListener('DOMContentLoaded', initVerifyPage);
+</script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('../../sw.js').catch(function () {});
+    });
+  }
+</script>
+</body>
+</html>

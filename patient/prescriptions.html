@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#1A3C6E">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="AMH Hospital">
+  <link rel="manifest" href="../manifest.json">
+  <link rel="apple-touch-icon" href="../assets/images/logo.png">
+  <title>My Prescriptions — AMH Patient Portal</title>
+  <link rel="icon" type="image/x-icon" href="../assets/images/favicon.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/css/main.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+
+  <style>
+    /* ── Prescription Card ─────────────────────────────────────── */
+    .rx-card {
+      background: var(--color-bg-card, #fff);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      margin-bottom: var(--space-4);
+      transition: box-shadow .15s;
+    }
+    .rx-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,.08); }
+    .rx-card--expired { border-left: 4px solid var(--color-danger, #ef4444); opacity: .85; }
+    .rx-card--valid   { border-left: 4px solid var(--color-success, #10b981); }
+    .rx-card--collected { border-left: 4px solid var(--color-primary, #1A3C6E); }
+
+    .rx-card__header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--space-3);
+      padding: var(--space-4) var(--space-5);
+      background: var(--color-bg-secondary, #f8fafc);
+      border-bottom: 1px solid var(--color-border);
+      flex-wrap: wrap;
+    }
+    .rx-card__rx-num {
+      font-size: var(--font-size-xs);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: var(--color-text-muted);
+      margin-bottom: 2px;
+    }
+    .rx-card__diagnosis {
+      font-size: var(--font-size-base);
+      font-weight: 700;
+      color: var(--color-text-primary);
+    }
+    .rx-card__date {
+      font-size: var(--font-size-xs);
+      color: var(--color-text-muted);
+      margin-top: 2px;
+    }
+    .rx-card__body {
+      padding: var(--space-4) var(--space-5);
+    }
+    .rx-card__meta-row {
+      display: flex;
+      gap: var(--space-5);
+      flex-wrap: wrap;
+      margin-bottom: var(--space-3);
+    }
+    .rx-card__meta-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .rx-card__meta-label {
+      font-size: var(--font-size-xs);
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--color-text-muted);
+      font-weight: 600;
+    }
+    .rx-card__meta-value {
+      font-size: var(--font-size-sm);
+      font-weight: 600;
+      color: var(--color-text-primary);
+    }
+    .rx-card__medicines-preview {
+      font-size: var(--font-size-sm);
+      color: var(--color-text-secondary);
+      background: var(--color-bg-secondary, #f8fafc);
+      border-radius: var(--radius-md);
+      padding: var(--space-3);
+      white-space: pre-wrap;
+      font-family: inherit;
+      line-height: 1.6;
+      max-height: 80px;
+      overflow: hidden;
+      position: relative;
+    }
+    .rx-card__medicines-preview::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 28px;
+      background: linear-gradient(transparent, var(--color-bg-secondary, #f8fafc));
+      border-radius: 0 0 var(--radius-md) var(--radius-md);
+    }
+    .rx-card__footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: var(--space-3) var(--space-5);
+      border-top: 1px solid var(--color-border);
+      background: var(--color-bg-secondary, #f8fafc);
+      flex-wrap: wrap;
+      gap: var(--space-2);
+    }
+
+    /* ── Prescription Detail Modal ─────────────────────────────── */
+    .rx-detail {
+      font-family: 'Inter', sans-serif;
+    }
+    .rx-detail__hospital-hdr {
+      text-align: center;
+      padding-bottom: var(--space-4);
+      border-bottom: 2px solid var(--color-primary, #1A3C6E);
+      margin-bottom: var(--space-4);
+    }
+    .rx-detail__hospital-name {
+      font-size: var(--font-size-xl);
+      font-weight: 800;
+      color: var(--color-primary, #1A3C6E);
+      letter-spacing: -.01em;
+    }
+    .rx-detail__hospital-sub {
+      font-size: var(--font-size-sm);
+      color: var(--color-text-muted);
+      margin-top: 2px;
+    }
+    .rx-detail__section-title {
+      font-size: var(--font-size-xs);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .1em;
+      color: var(--color-text-muted);
+      margin-bottom: var(--space-2);
+    }
+    .rx-detail__info-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--space-3) var(--space-5);
+      margin-bottom: var(--space-4);
+    }
+    .rx-detail__info-item label {
+      display: block;
+      font-size: var(--font-size-xs);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--color-text-muted);
+      margin-bottom: 2px;
+    }
+    .rx-detail__info-item span {
+      font-size: var(--font-size-sm);
+      font-weight: 600;
+      color: var(--color-text-primary);
+    }
+    .rx-detail__diagnosis-box {
+      background: var(--color-primary-tint, #eef2ff);
+      border-left: 3px solid var(--color-primary, #1A3C6E);
+      border-radius: 0 var(--radius-md) var(--radius-md) 0;
+      padding: var(--space-3) var(--space-4);
+      margin-bottom: var(--space-4);
+    }
+    .rx-detail__diagnosis-box label {
+      font-size: var(--font-size-xs);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--color-primary, #1A3C6E);
+      display: block;
+      margin-bottom: 4px;
+    }
+    .rx-detail__diagnosis-box p {
+      font-size: var(--font-size-base);
+      font-weight: 700;
+      color: var(--color-text-primary);
+      margin: 0;
+    }
+    .rx-detail__medicines-box {
+      background: var(--color-bg-secondary, #f8fafc);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      padding: var(--space-4);
+      margin-bottom: var(--space-4);
+    }
+    .rx-detail__medicines-text {
+      font-size: var(--font-size-sm);
+      color: var(--color-text-primary);
+      white-space: pre-wrap;
+      font-family: inherit;
+      line-height: 1.75;
+      margin: 0;
+    }
+    .rx-detail__notes-box {
+      background: #fffbeb;
+      border: 1px solid #f59e0b40;
+      border-radius: var(--radius-md);
+      padding: var(--space-3) var(--space-4);
+      margin-bottom: var(--space-4);
+    }
+    .rx-detail__notes-box label {
+      font-size: var(--font-size-xs);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: #92400e;
+      display: block;
+      margin-bottom: 4px;
+    }
+    .rx-detail__notes-box p {
+      font-size: var(--font-size-sm);
+      color: #78350f;
+      margin: 0;
+      line-height: 1.6;
+    }
+    .rx-detail__status-row {
+      display: flex;
+      gap: var(--space-3);
+      align-items: center;
+      flex-wrap: wrap;
+      padding: var(--space-3) var(--space-4);
+      background: var(--color-bg-secondary, #f8fafc);
+      border-radius: var(--radius-md);
+      margin-bottom: var(--space-4);
+    }
+    .rx-detail__footer {
+      border-top: 1px dashed var(--color-border);
+      padding-top: var(--space-3);
+      text-align: center;
+      font-size: var(--font-size-xs);
+      color: var(--color-text-muted);
+    }
+    @media print {
+      .modal__header, .modal__footer, .navbar, nav { display: none !important; }
+      .rx-detail { padding: 0; }
+    }
+  </style>
+</head>
+<body>
+
+<nav class="navbar" role="navigation" aria-label="Patient navigation">
+  <a href="../patient/dashboard.html" class="navbar__brand">
+    <div class="navbar__logo" style="display:flex;align-items:center;justify-content:center;font-size:20px;">🏥</div>
+    <div class="navbar__brand-text">
+      <span class="navbar__brand-name">Ashraff Hospital</span>
+      <span class="navbar__brand-sub">Patient Portal</span>
+    </div>
+  </a>
+  <nav class="navbar__nav">
+    <a href="../patient/dashboard.html" class="navbar__link">🏠 Dashboard</a>
+    <a href="../patient/opd-booking.html" class="navbar__link">📋 Book OPD</a>
+    <a href="../patient/clinic-booking.html" class="navbar__link">🏥 Book Clinic</a>
+    <a href="../patient/booking-history.html" class="navbar__link">📅 History</a>
+    <a href="../patient/prescriptions.html" class="navbar__link navbar__link--active" aria-current="page">💊 Prescriptions</a>
+  </nav>
+  <div class="navbar__actions">
+    <div class="navbar__user">
+      <div class="navbar__user-avatar" id="nav-avatar">?</div>
+      <span class="navbar__user-name" id="nav-user-name">Loading...</span>
+    </div>
+    <button class="navbar__logout" id="logout-btn" type="button">🚪 Logout</button>
+  </div>
+  <button class="navbar__menu-toggle" id="navbar-menu-toggle" aria-label="Open menu" type="button">
+    <span></span><span></span><span></span>
+  </button>
+</nav>
+
+<div class="navbar__mobile-nav" id="navbar-mobile-nav">
+  <a href="../patient/dashboard.html" class="navbar__link">🏠 Dashboard</a>
+  <a href="../patient/opd-booking.html" class="navbar__link">📋 Book OPD</a>
+  <a href="../patient/clinic-booking.html" class="navbar__link">🏥 Book Clinic</a>
+  <a href="../patient/booking-history.html" class="navbar__link">📅 History</a>
+  <a href="../patient/prescriptions.html" class="navbar__link navbar__link--active">💊 Prescriptions</a>
+  <button class="navbar__logout" id="mobile-logout-btn" style="margin-top:var(--space-4);width:100%;justify-content:center;" type="button">🚪 Logout</button>
+</div>
+
+<main class="page-main" style="max-width:860px;margin:var(--navbar-height) auto 0;">
+  <div class="page-header">
+    <h1 class="page-header__title">💊 My Prescriptions</h1>
+    <p class="page-header__subtitle">Prescriptions issued by Ashraff Hospital doctors — view only</p>
+  </div>
+
+  <!-- Stats strip -->
+  <div class="stats-grid" id="rx-stats" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin-bottom:var(--space-5);display:none;">
+    <div class="stat-card">
+      <div class="stat-card__label">Total</div>
+      <div class="stat-card__value" id="stat-total">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card__label">Valid</div>
+      <div class="stat-card__value" id="stat-valid" style="color:var(--color-success-dark);">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card__label">Collected</div>
+      <div class="stat-card__value" id="stat-collected" style="color:var(--color-primary);">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card__label">Expired</div>
+      <div class="stat-card__value" id="stat-expired" style="color:var(--color-danger-dark);">—</div>
+    </div>
+  </div>
+
+  <!-- Prescriptions list -->
+  <div id="prescriptions-container">
+    <div class="card" style="padding:var(--space-5);">
+      <div class="skeleton skeleton--title" style="width:50%;"></div>
+      <div class="skeleton skeleton--text"></div>
+      <div class="skeleton skeleton--text" style="width:70%;"></div>
+    </div>
+  </div>
+</main>
+
+<!-- ── Prescription Detail Modal ─────────────────────────────────────── -->
+<div class="modal-backdrop" id="rx-detail-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="rx-detail-modal-title">
+  <div class="modal" style="max-width:600px;">
+    <div class="modal__header">
+      <div>
+        <div class="modal__title" id="rx-detail-modal-title">💊 Prescription Details</div>
+        <div class="modal__subtitle" id="rx-detail-modal-subtitle" style="font-family:monospace;"></div>
+      </div>
+      <button class="modal__close" id="rx-detail-close" aria-label="Close" type="button">✕</button>
+    </div>
+    <div class="modal__body rx-detail" id="rx-detail-body" style="max-height:75vh;overflow-y:auto;">
+      <!-- Filled by JS -->
+    </div>
+    <div class="modal__footer">
+      <button class="btn btn--ghost" id="rx-detail-close2" type="button">Close</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.6/purify.min.js" crossorigin="anonymous"></script>
+<script src="../config.js"></script>
+<script src="../assets/js/utils.js"></script>
+<script src="../assets/js/supabase.js"></script>
+<script src="../assets/js/auth.js"></script>
+
+<script>
+'use strict';
+
+let currentPatient = null;
+let allPrescriptions = [];
+
+// ── Date helpers ─────────────────────────────────────────────────────────────
+function fmtDate(iso) {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Asia/Colombo', day: '2-digit', month: 'short', year: 'numeric' });
+}
+function fmtDateTime(iso) {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleString('en-GB', { timeZone: 'Asia/Colombo', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+function todayStr() {
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Colombo' });
+}
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+async function initPrescriptions() {
+  currentPatient = requirePatientAuth();
+  if (!currentPatient) return;
+
+  startInactivityDetection();
+
+  const navAvatar = document.getElementById('nav-avatar');
+  const navName   = document.getElementById('nav-user-name');
+  if (navAvatar) navAvatar.textContent = getInitials(currentPatient.full_name);
+  if (navName)   navName.textContent   = currentPatient.full_name;
+
+  document.getElementById('logout-btn')?.addEventListener('click', patientLogout);
+  document.getElementById('mobile-logout-btn')?.addEventListener('click', patientLogout);
+
+  const menuToggle = document.getElementById('navbar-menu-toggle');
+  const mobileNav  = document.getElementById('navbar-mobile-nav');
+  menuToggle?.addEventListener('click', () => {
+    const isOpen = mobileNav.classList.toggle('is-open');
+    menuToggle.setAttribute('aria-expanded', isOpen);
+  });
+
+  // Modal close buttons
+  document.getElementById('rx-detail-close').addEventListener('click',  () => closeModal('rx-detail-modal'));
+  document.getElementById('rx-detail-close2').addEventListener('click', () => closeModal('rx-detail-modal'));
+
+  await loadPrescriptions();
+
+  // Real-time: new prescription alert
+  subscribeToPrescriptions(currentPatient.id, () => {
+    loadPrescriptions();
+    Toast.info('New Prescription', 'A new prescription has been issued for you.');
+  });
+}
+
+// ── Load & Render List ────────────────────────────────────────────────────────
+async function loadPrescriptions() {
+  const container = document.getElementById('prescriptions-container');
+  if (!container) return;
+
+  try {
+    const { data: prescriptions, error } = await getPatientPrescriptions(currentPatient.id);
+
+    if (error) {
+      container.innerHTML = `
+        <div class="alert alert--danger">
+          <span class="alert__icon">⚠️</span>
+          <div class="alert__content">
+            <div class="alert__title">Failed to load prescriptions</div>
+            <div class="alert__text">${DOMPurify.sanitize(error)}</div>
+          </div>
+        </div>`;
+      return;
+    }
+
+    if (!prescriptions || prescriptions.length === 0) {
+      container.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-state__icon">💊</div>
+          <div class="empty-state__title">No Prescriptions Yet</div>
+          <div class="empty-state__text">Prescriptions issued by Ashraff Hospital doctors will appear here after your consultation.</div>
+        </div>`;
+      return;
+    }
+
+    allPrescriptions = prescriptions;
+    const today = todayStr();
+
+    // Stats
+    const total     = prescriptions.length;
+    const expired   = prescriptions.filter(rx => rx.valid_until && rx.valid_until < today).length;
+    const collected = prescriptions.filter(rx => rx.pharmacy_collected).length;
+    const valid     = prescriptions.filter(rx => !rx.valid_until || rx.valid_until >= today).length;
+
+    document.getElementById('stat-total').textContent     = total;
+    document.getElementById('stat-valid').textContent     = valid;
+    document.getElementById('stat-collected').textContent = collected;
+    document.getElementById('stat-expired').textContent   = expired;
+    document.getElementById('rx-stats').style.display     = '';
+
+    // Cards
+    container.innerHTML = prescriptions.map(rx => {
+      const isExpired   = rx.valid_until && rx.valid_until < today;
+      const isCollected = !!rx.pharmacy_collected;
+      const medicinesPreview = (rx.medicines || '').substring(0, 120) + ((rx.medicines || '').length > 120 ? '…' : '');
+      const cardClass = isExpired ? 'rx-card--expired' : isCollected ? 'rx-card--collected' : 'rx-card--valid';
+
+      return `
+        <div class="rx-card ${cardClass}">
+          <div class="rx-card__header">
+            <div>
+              <div class="rx-card__rx-num">Rx #${DOMPurify.sanitize(rx.id.slice(0,8).toUpperCase())}</div>
+              <div class="rx-card__diagnosis">${DOMPurify.sanitize(rx.diagnosis || 'Prescription')}</div>
+              <div class="rx-card__date">Issued: ${fmtDateTime(rx.issued_at)}</div>
+            </div>
+            <div style="display:flex;gap:var(--space-2);align-items:center;flex-wrap:wrap;">
+              ${isExpired
+                ? '<span class="badge badge--inactive">Expired</span>'
+                : '<span class="badge badge--active">Valid</span>'
+              }
+              ${isCollected
+                ? '<span class="badge badge--completed">✅ Collected</span>'
+                : !isExpired
+                  ? '<span class="badge badge--warning">⏳ Pending</span>'
+                  : ''
+              }
+            </div>
+          </div>
+
+          <div class="rx-card__body">
+            <div class="rx-card__meta-row">
+              ${rx.doctor_name ? `
+                <div class="rx-card__meta-item">
+                  <span class="rx-card__meta-label">Doctor</span>
+                  <span class="rx-card__meta-value">Dr. ${DOMPurify.sanitize(rx.doctor_name)}</span>
+                </div>` : ''}
+              ${rx.doctor_reg_number ? `
+                <div class="rx-card__meta-item">
+                  <span class="rx-card__meta-label">Reg. No.</span>
+                  <span class="rx-card__meta-value">${DOMPurify.sanitize(rx.doctor_reg_number)}</span>
+                </div>` : ''}
+              ${rx.valid_until ? `
+                <div class="rx-card__meta-item">
+                  <span class="rx-card__meta-label">Valid Until</span>
+                  <span class="rx-card__meta-value" style="color:${isExpired ? 'var(--color-danger)' : 'var(--color-success-dark)'};">${fmtDate(rx.valid_until)}</span>
+                </div>` : ''}
+            </div>
+
+            ${medicinesPreview ? `
+              <div style="font-size:var(--font-size-xs);font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--color-text-muted);margin-bottom:var(--space-2);">💊 Medicines</div>
+              <div class="rx-card__medicines-preview">${DOMPurify.sanitize(medicinesPreview)}</div>
+            ` : ''}
+          </div>
+
+          <div class="rx-card__footer">
+            <div style="font-size:var(--font-size-xs);color:var(--color-text-muted);">
+              ${isCollected && rx.collected_at ? '✅ Collected on ' + fmtDate(rx.collected_at) : ''}
+              ${!isCollected && !isExpired ? '⚠️ Please collect from pharmacy' : ''}
+              ${isExpired && !isCollected ? 'Prescription expired' : ''}
+            </div>
+            <button
+              class="btn btn--primary btn--sm"
+              onclick="openRxDetail('${rx.id}')"
+              type="button">
+              📄 View Full Details
+            </button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+  } catch (err) {
+    document.getElementById('prescriptions-container').innerHTML = `
+      <div class="alert alert--danger">
+        <span class="alert__icon">⚠️</span>
+        <div class="alert__content">
+          <div class="alert__text">${DOMPurify.sanitize(err.message)}</div>
+        </div>
+      </div>`;
+  }
+}
+
+// ── Full Detail Modal ─────────────────────────────────────────────────────────
+function openRxDetail(rxId) {
+  const rx = allPrescriptions.find(r => r.id === rxId);
+  if (!rx) return;
+
+  const today       = todayStr();
+  const isExpired   = rx.valid_until && rx.valid_until < today;
+  const isCollected = !!rx.pharmacy_collected;
+  const medicines   = (rx.medicines || '').trim();
+  const notes       = (rx.notes || '').trim();
+
+  document.getElementById('rx-detail-modal-title').textContent    = 'Prescription Details';
+  document.getElementById('rx-detail-modal-subtitle').textContent = 'Rx #' + rx.id.slice(0,8).toUpperCase();
+
+  document.getElementById('rx-detail-body').innerHTML = `
+    <!-- Hospital Header -->
+    <div class="rx-detail__hospital-hdr">
+      <div style="font-size:32px;margin-bottom:var(--space-1);">🏥</div>
+      <div class="rx-detail__hospital-name">Ashraff Hospital Kalmunai</div>
+      <div class="rx-detail__hospital-sub">AMH Patient Management System &nbsp;·&nbsp; Sri Lanka</div>
+    </div>
+
+    <!-- Status Row -->
+    <div class="rx-detail__status-row">
+      <span style="font-size:var(--font-size-sm);font-weight:600;color:var(--color-text-secondary);">Status:</span>
+      ${isExpired
+        ? '<span class="badge badge--inactive">Expired</span>'
+        : '<span class="badge badge--active">✅ Valid</span>'
+      }
+      ${isCollected
+        ? '<span class="badge badge--completed">✅ Pharmacy Collected</span>'
+        : !isExpired
+          ? '<span class="badge badge--warning">⏳ Pending Collection</span>'
+          : ''
+      }
+      <span style="margin-left:auto;font-size:var(--font-size-xs);color:var(--color-text-muted);">
+        Rx #${DOMPurify.sanitize(rx.id.slice(0,8).toUpperCase())}
+      </span>
+    </div>
+
+    <!-- Info Grid -->
+    <div class="rx-detail__info-grid">
+      <div class="rx-detail__info-item">
+        <label>Patient Name</label>
+        <span>${DOMPurify.sanitize(currentPatient.full_name)}</span>
+      </div>
+      <div class="rx-detail__info-item">
+        <label>Patient ID</label>
+        <span style="font-family:monospace;">${DOMPurify.sanitize(currentPatient.unique_patient_id || '—')}</span>
+      </div>
+      <div class="rx-detail__info-item">
+        <label>Issued On</label>
+        <span>${fmtDateTime(rx.issued_at)}</span>
+      </div>
+      <div class="rx-detail__info-item">
+        <label>Valid Until</label>
+        <span style="color:${isExpired ? 'var(--color-danger)' : 'var(--color-success-dark)'};">
+          ${rx.valid_until ? fmtDate(rx.valid_until) : 'Not specified'}
+        </span>
+      </div>
+      ${rx.doctor_name ? `
+        <div class="rx-detail__info-item">
+          <label>Doctor</label>
+          <span>Dr. ${DOMPurify.sanitize(rx.doctor_name)}</span>
+        </div>` : ''}
+      ${rx.doctor_reg_number ? `
+        <div class="rx-detail__info-item">
+          <label>Doctor Reg. No.</label>
+          <span>${DOMPurify.sanitize(rx.doctor_reg_number)}</span>
+        </div>` : ''}
+      ${isCollected && rx.collected_at ? `
+        <div class="rx-detail__info-item" style="grid-column:1/-1;">
+          <label>Collected From Pharmacy On</label>
+          <span style="color:var(--color-success-dark);">✅ ${fmtDateTime(rx.collected_at)}</span>
+        </div>` : ''}
+    </div>
+
+    <!-- Diagnosis -->
+    ${rx.diagnosis ? `
+      <div class="rx-detail__diagnosis-box">
+        <label>🩺 Diagnosis</label>
+        <p>${DOMPurify.sanitize(rx.diagnosis)}</p>
+      </div>` : ''}
+
+    <!-- Medicines -->
+    <div style="margin-bottom:var(--space-4);">
+      <div class="rx-detail__section-title">💊 Medicines &amp; Dosage</div>
+      <div class="rx-detail__medicines-box">
+        ${medicines
+          ? `<pre class="rx-detail__medicines-text">${DOMPurify.sanitize(medicines)}</pre>`
+          : '<p style="color:var(--color-text-muted);font-size:var(--font-size-sm);margin:0;">No medicine details recorded.</p>'
+        }
+      </div>
+    </div>
+
+    <!-- Notes -->
+    ${notes ? `
+      <div class="rx-detail__notes-box">
+        <label>📝 Additional Notes</label>
+        <p>${DOMPurify.sanitize(notes)}</p>
+      </div>` : ''}
+
+    <!-- Footer -->
+    <div class="rx-detail__footer">
+      <p style="margin:0;">This prescription is issued by Ashraff Hospital Kalmunai. &nbsp;·&nbsp; For queries, contact the hospital directly.</p>
+      <p style="margin:4px 0 0;color:var(--color-text-muted);">This is a digital copy — view only. No modifications are permitted.</p>
+    </div>
+  `;
+
+  openModal('rx-detail-modal');
+}
+
+document.addEventListener('DOMContentLoaded', initPrescriptions);
+</script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('../sw.js').catch(function () {});
+    });
+  }
+</script>
+</body>
+</html>
